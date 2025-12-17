@@ -1,0 +1,86 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: "*"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+      routes:
+        - id: user-service
+          uri: lb://USER-SERVICE
+          predicates:
+            - Path=/api/user_service/**
+          filters:
+            - RewritePath=/api/user_service(?<segment>/?.*), /api/users$\{segment}
+        - id: resource-service
+          uri: lb://RESOURCE-SERVICE
+          predicates:
+            - Path=/api/resource_service/**
+          filters:
+            - RewritePath=/api/resource_service(?<segment>/?.*), /api/resources$\{segment}
+        - id: booking-service
+          uri: lb://BOOKING-SERVICE
+          predicates:
+            - Path=/api/booking_service/**
+          filters:
+            - RewritePath=/api/booking_service(?<segment>/?.*), /api/bookings$\{segment}
+        - id: openapi-user
+          uri: lb://USER-SERVICE
+          predicates:
+            - Path=/v3/api-docs/user-service
+          filters:
+            - RewritePath=/v3/api-docs/user-service, /v3/api-docs
+        - id: openapi-resource
+          uri: lb://RESOURCE-SERVICE
+          predicates:
+            - Path=/v3/api-docs/resource-service
+          filters:
+            - RewritePath=/v3/api-docs/resource-service, /v3/api-docs
+        - id: openapi-booking
+          uri: lb://BOOKING-SERVICE
+          predicates:
+            - Path=/v3/api-docs/booking-service
+          filters:
+            - RewritePath=/v3/api-docs/booking-service, /v3/api-docs
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: User Service
+        url: /v3/api-docs/user-service
+      - name: Resource Service
+        url: /v3/api-docs/resource-service
+      - name: Booking Service
+        url: /v3/api-docs/booking-service
+  api-docs:
+    path: /v3/api-docs
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: http://zipkin:9411/api/v2/spans

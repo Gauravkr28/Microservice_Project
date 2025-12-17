@@ -1,0 +1,103 @@
+version: '3.8'
+services:
+  # --- Databases ---
+  user-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: resource_mgmt_user_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports: ["5432:5432"]
+    volumes:
+      - user_db_data:/var/lib/postgresql/data
+
+  resource-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: resource_mgmt_resource_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports: ["5433:5432"]
+    volumes:
+      - resource_db_data:/var/lib/postgresql/data
+
+  booking-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: resource_mgmt_booking_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports: ["5434:5432"]
+    volumes:
+      - booking_db_data:/var/lib/postgresql/data
+
+  # --- Infrastructure ---
+  discovery-service:
+    image: rms/discovery-service:latest
+    build: ./discovery-service
+    ports: ["8761:8761"]
+    environment:
+      - EUREKA_CLIENT_REGISTER_WITH_EUREKA=false
+      - EUREKA_CLIENT_FETCH_REGISTRY=false
+    volumes:
+       - ./logs:/app/logs
+
+  zipkin:
+    image: openzipkin/zipkin
+    container_name: zipkin
+    ports:
+      - "9411:9411"
+
+  api-gateway:
+    image: rms/api-gateway:latest
+    build: ./api-gateway
+    ports: ["8080:8080"]
+    depends_on:
+      - discovery-service
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    volumes:
+       - ./logs:/app/logs
+
+  # --- Microservices ---
+  user-service:
+    image: rms/user-service:latest
+    build: ./user-service
+    depends_on:
+      - discovery-service
+      - user-db
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://user-db:5432/resource_mgmt_user_db
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    volumes:
+       - ./logs:/app/logs
+
+  resource-service:
+    image: rms/resource-service:latest
+    build: ./resource-service
+    depends_on:
+      - discovery-service
+      - resource-db
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://resource-db:5432/resource_mgmt_resource_db
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    volumes:
+       - ./logs:/app/logs
+
+  booking-service:
+    image: rms/booking-service:latest
+    build: ./booking-service
+    depends_on:
+      - discovery-service
+      - booking-db
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://booking-db:5432/resource_mgmt_booking_db
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    volumes:
+       - ./logs:/app/logs
+
+
+volumes:
+  user_db_data:
+  resource_db_data:
+  booking_db_data:
